@@ -1,84 +1,106 @@
 # XSD-to-OpenAPI Schema Converter
 
-A Python Flask API prototype that parses XML Schema Definition (XSD) documents and converts supported complex types and fields into JSON-based schema components.
+A Python prototype that parses XML Schema Definition (XSD) documents and converts supported named complex types into OpenAPI-compatible schema components.
 
-## Overview
+> **Scope:** This project currently converts named complex types containing xs:sequence elements. It is not a complete XSD-to-OpenAPI implementation.
 
-The application accepts XSD content through an HTTP API, parses the XML schema with `xsdata`, maps supported element types to JSON schema types, and returns the resulting schema definitions as JSON.
+## How it works
 
-## Technology Stack
+1. Accept an XSD document as the raw body of an HTTP POST request.
+2. Parse the document with xsdata.
+3. Convert supported primitive XSD types into JSON Schema property types.
+4. Preserve required versus optional sequence elements using minOccurs.
+5. Return the result under components.schemas.
+
+## Technology
 
 - Python
 - Flask
 - xsdata
 - XML Schema Definition (XSD)
-- JSON
+- OpenAPI / JSON Schema
 
-## Architecture
+## Repository layout
 
-```text
-XSD Document
-     |
-     v
-Flask API
-     |
-     v
-XSD Parser
-     |
-     v
-Schema Type Mapping
-     |
-     v
-JSON Schema Components
-     |
-     v
-HTTP Response
-```
+\`\`\`text
+.
+├── docs/
+│   └── architecture.md
+├── examples/
+│   ├── basic.xsd
+│   └── expected_schema.json
+├── src/
+│   └── xsd_schema_converter/
+│       ├── __init__.py
+│       ├── SchemaConverter.py
+│       └── flask_app.py
+├── tests/
+│   └── test_converter.py
+└── requirements.txt
+\`\`\`
 
-## API Endpoint
+## Local setup (Windows PowerShell)
 
-`POST /convertXmltoJson`
+Use Python 3.10 or newer.
 
-The endpoint accepts the XSD document in the request body and returns a JSON response.
-
-## Project Structure
-
-- `SchemaConverter.py` — schema conversion logic
-- `flask_app.py` — Flask API
-- `requirements.txt` — Python dependencies
-- `examples/` — non-confidential sample schemas
-
-## Local Setup
-
-Create and activate a virtual environment:
-
-```powershell
+\`\`\`powershell
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-```
-
-Install dependencies:
-
-```powershell
+.\\.venv\\Scripts\\Activate.ps1
 python -m pip install -r requirements.txt
-```
+python -m pip install pytest
+$env:PYTHONPATH = "src"
+python -m xsd_schema_converter.flask_app
+\`\`\`
 
-Start the application:
+The API listens on http://127.0.0.1:5000.
 
-```powershell
-python flask_app.py
-```
+## API usage
 
-The current Flask entry point uses port 5000.
+Endpoint: POST /convertXmltoJson
 
-## Current Limitations
+Send the XSD XML directly as the request body:
 
-The converter currently handles a subset of XSD structures. Schema constructs that have not been verified should not be assumed to work.
+\`\`\`powershell
+$xsd = Get-Content -Raw .\\examples\\basic.xsd
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:5000/convertXmltoJson -ContentType "application/xml" -Body $xsd
+\`\`\`
 
-## Security and Data Handling
+The response contains an OpenAPI-style components object. The included example's Balance property is represented as a JSON Schema number without forcing a floating-point format.
 
-Only publish source code and example schemas you are authorized to share. Do not include private schemas, customer information, credentials, or internal endpoints.
+## Run tests
 
-## Project Status
+From the repository root:
 
-Prototype; supported schema structures and end-to-end behaviour require validation.
+\`\`\`powershell
+$env:PYTHONPATH = "src"
+python -m pytest -q
+\`\`\`
+
+## Supported primitive mappings
+
+| XSD type | JSON Schema type | Format |
+|---|---|---|
+| string | string | — |
+| boolean | boolean | — |
+| byte / short / int / long | integer | int8 / int16 / int32 / int64 |
+| unsigned integer types | integer | uint8 / uint16 / uint32 / uint64 |
+| decimal | number | — |
+| float | number | float |
+| double | number | double |
+
+Unrecognized or custom types currently fall back to string. The converter does not yet resolve references to named simple types or complex types.
+
+## Current limitations
+
+- Only named complex types with xs:sequence are converted.
+- xs:choice, xs:all, attributes, inheritance, restrictions, enumerations, nested complex types, and external schema imports are not implemented.
+- Numeric range constraints and occurrence limits beyond required/optional are not represented.
+- The response is an OpenAPI components fragment, not a complete OpenAPI document.
+
+## Security
+
+The API limits request bodies to 1 MiB. Do not submit confidential schemas, credentials, or customer data to a publicly deployed instance. The included example is synthetic.
+
+## Project status
+
+Prototype. Run the tests and validate the supported schema subset before using the output in an integration workflow.
