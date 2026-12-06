@@ -4,26 +4,12 @@
       "PersonType": {
         "type": "object",
         "properties": {
-          "Name": {
-            "type": "string"
-          },
-          "Age": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "IsActive": {
-            "type": "boolean"
-          },
-          "Balance": {
-            "type": "number",
-            "format": "float"
-          }
+          "Name": {"type": "string"},
+          "Age": {"type": "integer", "format": "int32"},
+          "IsActive": {"type": "boolean"},
+          "Balance": {"type": "number"}
         },
-        "required": [
-          "Name",
-          "IsActive",
-          "Balance"
-        ]
+        "required": ["Name", "IsActive", "Balance"]
       }
     }
   }
