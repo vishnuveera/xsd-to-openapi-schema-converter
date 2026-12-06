@@ -1,65 +1,63 @@
 # Architecture
 
-## Overview
+## Scope
 
-The application converts supported XML Schema Definition (XSD)
-structures into JSON-based schema components using Python and xsdata.
+The service converts a deliberately limited subset of XSD into an OpenAPI-style
+components fragment. It is a prototype, not a complete XSD implementation.
 
-## Processing Flow
+## Request flow
 
-```mermaid
+\`\`\`mermaid
 flowchart TD
-    A[Client]
-    B[Flask API]
-    C[Request Validation]
-    D[XSD Converter]
-    E[xsdata Schema Parser]
-    F[Type Mapping]
-    G[Schema Components]
-    H[JSON Response]
-
-    A --> B
-    B --> C
-    C --> D
-    D --> E
-    E --> F
-    F --> G
-    G --> H
-```
+    A[HTTP client] --> B[Flask route]
+    B --> C[Empty-body validation and 1 MiB limit]
+    C --> D[SchemaParser from xsdata]
+    D --> E[Named complex types]
+    E --> F[xs:sequence element mapping]
+    F --> G[components.schemas JSON response]
+\`\`\`
 
 ## Components
 
-### Flask API
+- \`src/xsd_schema_converter/flask_app.py\`: Flask endpoint, request-size limit,
+  request validation, and HTTP error responses.
+- \`src/xsd_schema_converter/SchemaConverter.py\`: XSD parsing, primitive type
+  mapping, and required-property detection.
+- \`examples/basic.xsd\`: synthetic input schema.
+- \`examples/expected_schema.json\`: expected output for the sample.
+- \`tests/test_converter.py\`: primitive type, sample conversion, optional-field,
+  empty-input, and malformed-XML tests.
 
-`src/xsd_schema_converter/flask_app.py`
+## API contract
 
-Receives an XSD document through an HTTP POST request and returns
-the conversion result as JSON.
+- Method: \`POST\`
+- Path: \`/convertXmltoJson\`
+- Content: raw XML request body
+- Success: JSON object containing \`components.schemas\`
+- Empty or malformed input: HTTP 400
+- Unexpected conversion failure: HTTP 500 with a generic response
 
-### Schema Converter
+## Supported subset
 
-`src/xsd_schema_converter/SchemaConverter.py`
+The converter currently handles named complex types containing \`xs:sequence\`.
+It maps common XSD primitive types to JSON Schema types and uses \`minOccurs\`
+to decide whether a property belongs in the \`required\` array.
 
-Contains the conversion function and primitive type-mapping logic.
+## Known limitations
 
-### Examples
+The implementation does not yet support \`xs:choice\`, \`xs:all\`, attributes,
+inheritance, restrictions, enumerations, nested complex types, named type
+reference resolution, external schema imports, or numeric range constraints.
+It returns an OpenAPI components fragment rather than a complete OpenAPI
+document.
 
-The `examples/` directory contains a synthetic XSD document and its
-expected output.
+## Local execution
 
-### Tests
+From the repository root, set \`PYTHONPATH=src\` and run:
 
-The `tests/` directory contains checks for supported type mappings
-and conversion of the example schema.
+\`\`\`powershell
+python -m xsd_schema_converter.flask_app
+\`\`\`
 
-## Current Limitations
-
-The converter supports only the XSD constructs implemented in its
-current source code. Complex nested types, inline types, attributes,
-choices, and other advanced constructs should not be assumed to work
-without dedicated implementation and tests.
-
-## Security
-
-Only publish schemas and sample data that you are authorized to share.
-Use synthetic examples rather than internal or customer-specific schemas.
+The development server binds to \`127.0.0.1:5000\`. Do not use Flask's built-in
+development server as a production deployment server.
